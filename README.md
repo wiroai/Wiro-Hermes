@@ -15,8 +15,9 @@ hermes plugins install wiro                  # chat models, then pick Wiro AI in
 hermes config set WIRO_API_KEY <your-key>
 ```
 
-Until the `wiro-media` catalog listing lands, install it from the repository:
-`hermes plugins install "https://github.com/wiroai/Wiro-Hermes#wiro-media" --enable`.
+Hermes older than 0.23.1 cannot find them in the plugin catalog; there, install from the repository:
+`hermes plugins install "https://github.com/wiroai/Wiro-Hermes#wiro-media" --enable` and
+`hermes plugins install "https://github.com/wiroai/Wiro-Hermes#wiro"`.
 
 Create a key at [wiro.ai/panel/project](https://wiro.ai/panel/project). Each plugin's README
 covers setup, models and settings: [`wiro-media`](wiro-media/README.md), [`wiro`](wiro/README.md).
