@@ -126,7 +126,10 @@ done("tts", "https://cdn1.wiro.ai/s.mp3", MP3, "audio/mpeg", "speech.mp3")
 fake.tasks["stt"] = [task_row("stt", "task_postprocess_end", pexit="0", debugoutput="hello from wiro")]
 from tools.tts_tool import text_to_speech_tool
 speech = json.loads(text_to_speech_tool("Hello there, this is a test."))
-from tools.transcription_tools import transcribe_audio
+try:
+    from speech.transcription.transcriber import transcribe_audio  # Hermes 0.23.6 and later
+except ImportError:
+    from tools.transcription_tools import transcribe_audio  # Hermes before 0.23.6
 import os, tempfile
 folder = tempfile.mkdtemp()
 clip = os.path.join(folder, "note.mp3")
@@ -135,8 +138,10 @@ heard = transcribe_audio(clip)
 print(json.dumps({"speech": speech, "heard": heard, "runs": fake.runs, "uploads": [u["name"] for u in fake.uploads]}))
 """)
     speech, heard = found["speech"], found["heard"]
-    assert speech["success"] is True and speech["provider"] == "wiro"
-    assert speech["file_path"].endswith(".mp3") and "MEDIA:" in speech["media_tag"]
+    assert speech["success"] is True and speech["provider"] == "wiro" and "MEDIA:" in speech["media_tag"]
+    # With ffmpeg, Hermes turns the mp3 into an Ogg/Opus voice bubble; without it, the mp3 goes as a file.
+    bubble = shutil.which("ffmpeg") is not None
+    assert speech["file_path"].endswith(".ogg" if bubble else ".mp3") and speech["voice_compatible"] is bubble
     assert found["runs"][0] == ["elevenlabs/eleven-v4-turbo", {"prompt": "Hello there, this is a test.", "voice": "bill"}]
     assert heard["success"] is True and heard["transcript"] == "hello from wiro"
     assert found["runs"][1][0] == "elevenlabs/speech-to-text" and set(found["runs"][1][1]) == {"inputAudioUrl"}

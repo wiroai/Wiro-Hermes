@@ -13,7 +13,7 @@ hermes config set WIRO_API_KEY <your-key>
 hermes model
 ```
 
-Before the catalog listing lands, install from the repository instead:
+Hermes older than 0.23.1 cannot find it in the plugin catalog; there, install from the repository:
 `hermes plugins install "https://github.com/wiroai/Wiro-Hermes#wiro"`.
 
 Create the key under your project at [wiro.ai/panel/project](https://wiro.ai/panel/project). For a

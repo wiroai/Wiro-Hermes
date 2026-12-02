@@ -11,7 +11,9 @@ from urllib.parse import urlparse
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
-MP3 = b"ID3\x04\x00" + b"\x00" * 64
+# An empty ID3 tag, then a second of silent MPEG-1 Layer III frames (mono, 44.1 kHz, 128 kbps): audio that
+# ffmpeg can read, so Hermes' Opus conversion for voice bubbles runs on it as it would on Wiro AI's speech.
+MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + (b"\xff\xfb\x90\xc0" + b"\x00" * 413) * 40
 MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 64
 OGG = b"OggS\x00\x02" + b"\x00" * 64
 GLB = b"glTF\x02\x00\x00\x00" + b"\x00" * 64

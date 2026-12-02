@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # v0.22.6 is the floor in plugin.yaml.
-        ref: [v0.22.6, main]
+        # v0.22.6 is the floor in plugin.yaml; v0.23.6 is the latest release.
+        ref: [v0.22.6, v0.23.6, main]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
