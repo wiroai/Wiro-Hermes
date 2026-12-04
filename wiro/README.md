@@ -44,7 +44,7 @@ its fallback list, with values from that catalog. Each one calls tools and takes
 | `claude/sonnet-5` | 1,000,000 | Yes |
 | `google/gemini-3-flash` | 1,048,576 | Yes |
 | `deepseek/v4-flash` | 1,048,576 | No |
-| `glm/5-3` | 1,000,000 | Yes |
+| `glm/5-3` | 1,048,576 | Yes |
 | `alibaba/qwen-4-35b-a3b` | 1,000,000 | Yes |
 | `moonshot/kimi-k3-1-pro` | 1,048,576 | Yes |
 | `xai/grok-4-5` | 500,000 | Yes |

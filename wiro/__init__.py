@@ -43,7 +43,7 @@ MODELS: dict[str, tuple[int, bool, str]] = {
     "claude/sonnet-5": (1_000_000, True, "low"),
     "google/gemini-3-flash": (1_048_576, True, "minimal"),
     "deepseek/v4-flash": (1_048_576, False, "minimal"),
-    "glm/5-3": (1_000_000, True, "minimal"),
+    "glm/5-3": (1_048_576, True, "minimal"),
     "alibaba/qwen-4-35b-a3b": (1_000_000, True, "none"),
     "moonshot/kimi-k3-1-pro": (1_048_576, True, "none"),
     "xai/grok-4-5": (500_000, True, "low"),
