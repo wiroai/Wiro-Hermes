@@ -1,8 +1,8 @@
 """Wiro AI as a Hermes model provider: pick Wiro AI in ``hermes model`` or pass ``--provider wiro``.
 
-The Wiro AI LLM gateway serves GPT, Claude, Gemini, DeepSeek, GLM, Kimi and Grok models behind one
-OpenAI-compatible API at https://llm.wiro.ai/v1, paid as you go from the Wiro wallet. What this
-plugin adds over pointing a custom endpoint there:
+The Wiro AI LLM gateway serves GPT, Claude, Gemini, DeepSeek, GLM, Kimi, Grok, Qwen and Ergo
+models behind one OpenAI-compatible API at https://llm.wiro.ai/v1, paid as you go from the Wiro
+wallet. What this plugin adds over pointing a custom endpoint there:
 
 * The context window, tool calling and image input of each listed model are declared from the
   gateway's ``GET /v1/models`` catalog, so Hermes does not fall back to a guessed context window.
@@ -31,9 +31,12 @@ VISION_MODEL = SMALL_MODEL
 EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
 
 # id -> (context window in tokens, accepts image input, level sent when reasoning is off).
-# Context and image input come from https://llm.wiro.ai/v1/models (2026-11-10); every model listed
-# here calls tools and takes reasoning_effort there. The off levels were checked with live requests
-# on the same day: "none" where the model can switch reasoning off, else its lowest level.
+# Context and image input come from https://llm.wiro.ai/v1/models (2026-12-04); every model listed
+# here calls tools and takes reasoning_effort there. The off level is "none" where the model can
+# switch reasoning off, else its lowest level. Those of the models listed on 2026-11-10 were checked
+# with live requests that day; Qwen 4 35B-A3B, GLM 5.4, Qwen 4 Max and Ergo 1.0 (2026-12-04) take
+# theirs from each model's reasoning effort options: "none" turns thinking off on the two Qwen 4
+# models, and GLM 5.4 and Ergo always reason, from "low" up.
 # Order sets the picker order; the first entry is the setup default.
 MODELS: dict[str, tuple[int, bool, str]] = {
     "openai/gpt-5-4-mini": (400_000, True, "none"),
@@ -41,6 +44,7 @@ MODELS: dict[str, tuple[int, bool, str]] = {
     "google/gemini-3-flash": (1_048_576, True, "minimal"),
     "deepseek/v4-flash": (1_048_576, False, "minimal"),
     "glm/5-3": (1_000_000, True, "minimal"),
+    "alibaba/qwen-4-35b-a3b": (1_000_000, True, "none"),
     "moonshot/kimi-k3-1-pro": (1_048_576, True, "none"),
     "xai/grok-4-5": (500_000, True, "low"),
     "openai/gpt-6-sol": (1_050_000, True, "none"),
@@ -48,6 +52,9 @@ MODELS: dict[str, tuple[int, bool, str]] = {
     "claude/opus-5-5": (1_000_000, True, "low"),
     "google/gemini-3-pro": (1_048_576, True, "low"),
     "deepseek/v4-pro": (1_048_576, False, "minimal"),
+    "glm/5-4": (1_048_576, True, "low"),
+    "alibaba/qwen-4-max": (1_000_000, True, "none"),
+    "amazon/ergo-v1": (1_048_568, False, "low"),
     "openai/gpt-6-luna": (1_050_000, True, "none"),
     "openai/gpt-5-4-nano": (400_000, True, "none"),
 }
