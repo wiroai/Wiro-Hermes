@@ -2,8 +2,8 @@
 
 Use the [Wiro AI](https://wiro.ai/llm) LLM gateway as a model provider in
 [Hermes Agent](https://github.com/NousResearch/hermes-agent). One OpenAI-compatible API and one key
-reach GPT, Claude, Gemini, DeepSeek, GLM, Kimi and Grok models. Requires Hermes **0.22.6 or later**
-and a Wiro AI API key. The plugin has no dependencies.
+reach GPT, Claude, Gemini, DeepSeek, GLM, Kimi, Grok, Qwen and Ergo models. Requires Hermes
+**0.22.6 or later** and a Wiro AI API key. The plugin has no dependencies.
 
 ## Connect
 
@@ -45,6 +45,7 @@ its fallback list, with values from that catalog. Each one calls tools and takes
 | `google/gemini-3-flash` | 1,048,576 | Yes |
 | `deepseek/v4-flash` | 1,048,576 | No |
 | `glm/5-3` | 1,000,000 | Yes |
+| `alibaba/qwen-4-35b-a3b` | 1,000,000 | Yes |
 | `moonshot/kimi-k3-1-pro` | 1,048,576 | Yes |
 | `xai/grok-4-5` | 500,000 | Yes |
 | `openai/gpt-6-sol` | 1,050,000 | Yes |
@@ -52,6 +53,9 @@ its fallback list, with values from that catalog. Each one calls tools and takes
 | `claude/opus-5-5` | 1,000,000 | Yes |
 | `google/gemini-3-pro` | 1,048,576 | Yes |
 | `deepseek/v4-pro` | 1,048,576 | No |
+| `glm/5-4` | 1,048,576 | Yes |
+| `alibaba/qwen-4-max` | 1,000,000 | Yes |
+| `amazon/ergo-v1` | 1,048,568 | No |
 | `openai/gpt-6-luna` (background tasks) | 1,050,000 | Yes |
 | `openai/gpt-5-4-nano` | 400,000 | Yes |
 
@@ -68,9 +72,10 @@ default applies. A level a model does not offer is moved to the nearest one it d
 response names the change in its `x-wiro-adjusted-parameters` header. Hermes' `ultra` is sent as
 `max`.
 
-When reasoning is off, the OpenAI models and Kimi K3.1 Pro get `none`. For the other listed models
-`none` is not one of their levels, so they get their lowest level instead: `low` for Claude,
-Gemini 3 Pro and Grok 4.5, `minimal` for Gemini 3 Flash, DeepSeek and GLM.
+When reasoning is off, the OpenAI models, Kimi K3.1 Pro and the two Qwen 4 models get `none`. For
+the other listed models `none` is not one of their levels, so they get their lowest level instead:
+`low` for Claude, Gemini 3 Pro, Grok 4.5, GLM 5.4 and Ergo 1.0, `minimal` for Gemini 3 Flash,
+DeepSeek and GLM 5.3.
 
 ## Configuration
 
