@@ -291,23 +291,6 @@
           "verbosity"
         ]
       }
-    },
-    {
-      "id": "openai/gpt-5-4-nano",
-      "context_length": 400000,
-      "capabilities": {
-        "input_modalities": [
-          "text",
-          "image",
-          "document"
-        ],
-        "function_tools": true,
-        "generation_controls": [
-          "max_output_tokens",
-          "reasoning_effort",
-          "verbosity"
-        ]
-      }
     }
   ]
 }

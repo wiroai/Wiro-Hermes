@@ -38,7 +38,7 @@ PUBLIC_CATEGORIES = frozenset(SEARCH_CATEGORIES) | {"music-generation", "llm-rea
 # model ID works too (image_gen.model / video_gen.model).
 IMAGE_MODELS = (
     {"id": "google/nano-banana-2-1", "display": "Nano Banana 2.1 (Google)", "strengths": "Text in images, edits, 1K to 4K"},
-    {"id": "openai/gpt-image-2", "display": "GPT Image 2 (OpenAI)", "strengths": "Prompt following, edits, low to high quality"},
+    {"id": "openai/gpt-image-2-6-sunburst", "display": "GPT Image 2.6 Sunburst (OpenAI)", "strengths": "Prompt following, edits, 1K to 4K"},
     {"id": "bytedance/seedream-v5-pro", "display": "Seedream V5 Pro (ByteDance)", "strengths": "Photoreal scenes, 1K and 2K"},
     {"id": "alibaba/qwen-image-3-0", "display": "Qwen Image 3.0 (Alibaba)", "strengths": "Generation and editing"},
     {"id": "xai/grok-imagine-image-v2", "display": "Grok Imagine Image V2 (xAI)", "strengths": "Fast, stylised images"},
