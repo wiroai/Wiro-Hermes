@@ -260,10 +260,10 @@ def test_run_model_takes_files_and_raw_params(wiro, monkeypatch):
 
 
 def test_llm_answer_comes_back_as_text(wiro):
-    wiro.models["openai/gpt-5-4-nano"] = model("openai", "gpt-5-4-nano", [item("prompt", "textarea", True)])
+    wiro.models["openai/gpt-6-luna"] = model("openai", "gpt-6-luna", [item("prompt", "textarea", True)])
     wiro.tasks["tok-1"] = [task_row("tok-1", "task_postprocess_end", pexit="0", outputs=[
         {"contenttype": "raw", "content": {"answer": ["Hello", " there"]}}])]
-    result = call("wiro_run_model", {"model": "openai/gpt-5-4-nano", "params": {"prompt": "hi"}})
+    result = call("wiro_run_model", {"model": "openai/gpt-6-luna", "params": {"prompt": "hi"}})
     assert result["text"] == "Hello there" and "files" not in result
 
 

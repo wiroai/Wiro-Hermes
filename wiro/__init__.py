@@ -56,7 +56,6 @@ MODELS: dict[str, tuple[int, bool, str]] = {
     "alibaba/qwen-4-max": (1_000_000, True, "none"),
     "amazon/ergo-v1": (1_048_568, False, "low"),
     "openai/gpt-6-luna": (1_050_000, True, "none"),
-    "openai/gpt-5-4-nano": (400_000, True, "none"),
 }
 
 

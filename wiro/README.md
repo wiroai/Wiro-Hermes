@@ -57,7 +57,6 @@ its fallback list, with values from that catalog. Each one calls tools and takes
 | `alibaba/qwen-4-max` | 1,000,000 | Yes |
 | `amazon/ergo-v1` | 1,048,568 | No |
 | `openai/gpt-6-luna` (background tasks) | 1,050,000 | Yes |
-| `openai/gpt-5-4-nano` | 400,000 | Yes |
 
 `openai/gpt-6-luna` also describes images for Hermes when the chat model reads text only. Any other
 model in the catalog works too, with its own default reasoning. Prices are on each model's page
