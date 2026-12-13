@@ -54,7 +54,7 @@ VIDEO_MODELS = (
 SPEECH_MODELS = (
     {"id": "elevenlabs/eleven-v4-turbo", "display": "Eleven V4 Turbo (ElevenLabs)", "strengths": "Fast, many voices and languages"},
     {"id": "elevenlabs/eleven-v4", "display": "Eleven V4 (ElevenLabs)", "strengths": "Most expressive"},
-    {"id": "google/gemini-3-1-tts", "display": "Gemini 3.1 Flash TTS (Google)", "strengths": "Style from the prompt"},
+    {"id": "google/gemini-3-8-flash-tts", "display": "Gemini 3.8 Flash TTS (Google)", "strengths": "Style, vocal tags, two voices"},
 )
 TRANSCRIBE_MODELS = (
     {"id": "elevenlabs/speech-to-text", "display": "ElevenLabs Speech to Text", "strengths": "Many languages, billed per audio second"},
