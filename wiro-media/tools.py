@@ -465,9 +465,9 @@ def start_and_wait(build: Build, wait: float) -> dict[str, Any]:
     return {**task, "socketaccesstoken": task.get("socketaccesstoken") or token}
 
 
-def run_build(rt: Runtime, build: Build, wait: float, outputs: int = 1) -> dict[str, Any]:
+def run_build(rt: Runtime, build: Build, wait: float) -> dict[str, Any]:
     params = build.finish()
-    expected = pricing.expected_price(build.detail, params, outputs)
+    expected = pricing.expected_price(build.detail, params)
     taskid, token = build.client.run(build.model, params)
     extra: dict[str, Any] = {"settings": _shown_settings({k: v for k, v in params.items()
                                                            if k not in build.defaults_used})}
@@ -524,14 +524,7 @@ def generate_image(rt: Runtime, args: dict) -> dict:
     build.number(P.SEED_IDS, args.get("seed"), "seed")
     build.optional_text(P.NEGATIVE_IDS, args.get("negative_prompt"), "negative prompt")
     build.extra(args.get("params"), IMAGE)
-    return run_build(rt, build, rt.wait_for(args.get("wait_seconds")), _count(args.get("count")))
-
-
-def _count(value: Any) -> int:
-    try:
-        return max(1, int(value))
-    except (TypeError, ValueError):
-        return 1
+    return run_build(rt, build, rt.wait_for(args.get("wait_seconds")))
 
 
 EDIT_OPERATIONS = {"edit": "edit_model", "upscale": "upscale_model", "remove_background": "background_model"}

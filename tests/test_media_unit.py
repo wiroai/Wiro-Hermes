@@ -167,7 +167,8 @@ def test_expected_price_matches_the_row_for_the_settings():
                   {"price": 0.11, "priceMethod": "per-run", "inputs": {"duration": "5", "resolution": "720p"}},
                   {"price": 0.03, "priceMethod": "per-output-file", "inputs": {}})
     assert pricing.expected_price(detail, {"duration": "5", "resolution": "720p"}) == 0.11
-    assert pricing.expected_price(detail, {"duration": "10"}, outputs=2) == 0.06  # per-output row
+    several = {**detail, "parameters": [{"items": [item("samples", "number", False, "1")]}]}
+    assert pricing.expected_price(several, {"duration": "10", "samples": 2}) == 0.06  # per-output row
     assert pricing.expected_price(rows({"price": 0, "priceMethod": "reported-price"}), {}) is None
     assert pricing.expected_price(rows({"price": 0.02, "priceMethod": "per-input-video-second"}), {}) is None
     quantity = rows({"price": 0.02, "priceMethod": "per-run", "inputs": {"inputImage": "QUANTITY:0"}},

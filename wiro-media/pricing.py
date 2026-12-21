@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from . import params as P
 
 # Wiro's price methods and the words shown after a price; a tool output never shows the id.
 PRICE_METHOD_LABELS = {
@@ -158,39 +160,50 @@ def _count_of(value: Any) -> int:
     return 0
 
 
-def expected_price(model: Mapping[str, Any], params: Mapping[str, Any], outputs: int = 1) -> float | None:
+def _files_asked(row: Mapping[str, Any], values: Mapping[str, Any]) -> int | None:
+    """How many files a price row asks for, all its fields together; None when it does not fit the run."""
+    files = 0
+    for key, wanted in (row.get("inputs") or {}).items():
+        quantity = _QUANTITY.match(str(wanted))
+        if quantity:
+            asked = int(quantity.group(1))
+            if _count_of(values.get(key)) < asked:
+                return None
+            files += asked
+        elif values.get(key) is None or not _same(wanted, values[key]):
+            return None
+    return files
+
+
+def billed_row(rows: Iterable[dict], values: Mapping[str, Any]) -> dict | None:
+    """The price row Wiro AI bills a run by; None when no row fits, and the run time is billed.
+
+    A row fits when each of its inputs does: a setting equals the run's value, and a field with
+    ``QUANTITY:n`` holds at least n files. Of the rows that fit, the one asking for the most files
+    wins, and the first in the list wins a tie. So a list that counts no files is billed by its
+    first row that fits."""
+    billed, most = None, -1
+    for row in rows:
+        files = _files_asked(row, values)
+        if files is not None and files > most:
+            billed, most = row, files
+    return billed
+
+
+def expected_price(model: Mapping[str, Any], params: Mapping[str, Any]) -> float | None:
     """The list price of one run with these settings, when the price list fixes it (per run or
     per output file rows); None when it depends on the run (time, tokens, length, size)."""
-    rows = [row for row in price_rows(model) if row.get("priceMethod") in ("per-run", "per-output-file")]
-    if not rows:
+    items = P.param_items(model)
+    values = P.run_values(items, params)
+    row = billed_row(price_rows(model), values) or {}
+    price = number(row.get("price"))
+    if price is None or row.get("priceMethod") not in ("per-run", "per-output-file"):
         return None
-    # A run uses the row whose settings all match; among QUANTITY rows, the highest count at or
-    # below the number of files sent.
-    best: tuple[int, int, float, str] | None = None
-    for row in rows:
-        inputs = row.get("inputs") or {}
-        matched = quantities = 0
-        ok = True
-        for key, row_value in inputs.items():
-            quantity = _QUANTITY.match(str(row_value))
-            if quantity:
-                if _count_of(params.get(key)) < int(quantity.group(1)):
-                    ok = False
-                    break
-                matched += 1
-                quantities += int(quantity.group(1))
-                continue
-            if key not in params or not _same(row_value, params[key]):
-                ok = False
-                break
-            matched += 1
-        price = number(row.get("price"))
-        if ok and price is not None and (best is None or (matched, quantities) > best[:2]):
-            best = (matched, quantities, price, str(row.get("priceMethod")))
-    if best is None:
-        return None
-    _matched, _quantities, price, method = best
-    return round(price * max(1, outputs), 6) if method == "per-output-file" else price
+    if row["priceMethod"] == "per-run":
+        return price
+    count = P.find(items, *P.COUNT_IDS)
+    outputs = number(values.get(str(count["id"]))) if count else None
+    return round(price * max(1, int(outputs or 1)), 6)
 
 
 def task_cost(task: Mapping[str, Any]) -> tuple[float | None, str]:

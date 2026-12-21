@@ -342,6 +342,13 @@ def fill_required(items: list[dict], parameters: dict[str, Any]) -> tuple[dict[s
     return filled, added
 
 
+def run_values(items: list[dict], parameters: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings Wiro AI runs with: the ones sent, and the catalog value it fills in for each
+    optional one left out. Sample parameters stay out."""
+    filled = {str(item["id"]): default_value(item) for item in items if not is_sample(item)}
+    return {**{item_id: value for item_id, value in filled.items() if value is not None}, **parameters}
+
+
 def known_ids(items: list[dict]) -> set[str]:
     ids = {str(item["id"]) for item in items}
     for item in items:
