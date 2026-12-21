@@ -112,6 +112,33 @@ def test_persisted_task_error_status_is_still_running(wiro):
     assert result["expected_cost"] == "$0.0336 list price for these settings"
 
 
+def test_the_expected_cost_counts_images_and_the_settings_left_out(wiro):
+    prices = [{"inputs": {**images, **size, "samples": str(count)}, "price": round(price * count, 2),
+               "priceMethod": "per-run"}
+              for images, size, price in (({"inputImage": "QUANTITY:1"}, {"aspectRatio": "auto"}, 0.05),
+                                          ({"inputImage": "QUANTITY:1"}, {}, 0.13), ({}, {"aspectRatio": "auto"}, 0.03),
+                                          ({}, {}, 0.04))
+              for count in (1, 2)]
+    wiro.models["qwen/qwen-image-2-1"] = model("qwen", "qwen-image-2-1", [
+        item("inputImage", "combinefileinput", maxinputlength=10),
+        item("prompt", "textarea", True, "sample"),
+        item("aspectRatio", "select", False, "auto", ["auto", "1:1", "16:9"]),
+        item("samples", "number", False, "1", minvalue="1", maxvalue="4"),
+    ], dynamicprice=prices)
+
+    def cost(**args) -> str:
+        wiro.next_task = ["tok-1"]
+        wiro.tasks["tok-1"] = [task_row("tok-1", "task_start")]
+        return call("wiro_generate_image", {"model": "qwen/qwen-image-2-1", "prompt": "a fox", "wait_seconds": 20,
+                                            **args})["expected_cost"]
+
+    image = ["https://example.com/a.png"]
+    assert cost(reference_images=image) == "$0.05 list price for these settings"
+    assert cost(reference_images=image, count=2) == "$0.1 list price for these settings"
+    assert cost(reference_images=image, aspect_ratio="16:9") == "$0.13 list price for these settings"
+    assert cost() == "$0.04 list price for these settings"  # sent at 1:1, not auto
+
+
 def test_a_long_task_is_collected_with_wiro_task(wiro):
     wiro.models["bytedance/seedance-v1-pro-fast"] = model("bytedance", "seedance-v1-pro-fast", [
         item("inputImage", "combinefileinput", default="https://cdn.wiro.ai/s.jpg"),
