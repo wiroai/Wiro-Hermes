@@ -139,6 +139,9 @@ def test_price_summary_forms():
                                       {"price": 0.113, "priceMethod": "per-run", "inputs": {"resolution": "4K"}})) \
         == "$0.0336 to $0.113 per run"
     assert pricing.price_summary(rows({"price": 0.04, "priceMethod": "per-output-file"})) == "$0.04 per output file"
+    assert pricing.price_summary(rows({"price": 0.006, "priceMethod": "per-output-file", "priceInput": 0.01},
+                                      {"price": 0.211, "priceMethod": "per-output-file", "priceInput": 0.01})) \
+        == "$0.006 to $0.211 per output file; each input image adds $0.01 to every output file"
     assert pricing.price_summary(rows({"price": 4e-05, "priceMethod": "per-input-character"})) \
         == "$0.00004 per prompt character"
     assert pricing.price_summary(rows({"price": 0.0006, "priceMethod": "per-input-audio-second"})) \
@@ -181,12 +184,14 @@ def test_price_table_names_the_unit_and_the_input_cap():
                                       "inputs": {"resolution": "1080p"}},
                                      {"price": 0.03, "priceMethod": "per-output-megapixel", "priceExtra": 0.015,
                                       "priceInput": 0.015, "inputs": {"inputImage": "QUANTITY:1"}},
+                                     {"price": 0.006, "priceMethod": "per-output-file", "priceInput": 0.01},
                                      {"price": 0.05, "priceMethod": "unknown-method"}))
     assert table == [
         {"settings": {"resolution": "1080p"}, "price_usd": 0.025, "unit": "per second of input video",
          "max_seconds_per_input": 60.0},
         {"settings": {"inputImage": "QUANTITY:1"}, "price_usd": 0.03, "unit": "per output megapixel",
          "extra_block_usd": 0.015, "per_input_block_usd": 0.015},
+        {"settings": {}, "price_usd": 0.006, "unit": "per output file", "per_input_image_usd": 0.01},
         {"settings": {}, "price_usd": 0.05, "unit": "no fixed price"},
     ]
 

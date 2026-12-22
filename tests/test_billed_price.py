@@ -83,6 +83,29 @@ def test_expected_price_in_dollars(slug, run, price):
     assert pricing.expected_price(MODELS[slug], run) == price
 
 
+@pytest.mark.parametrize(("price", "fee", "run", "charge"), [
+    (0.006, 0.01, {"samples": "1"}, 0.006),
+    (0.006, 0.01, {"inputImage": ["a.png"], "samples": "1"}, 0.016),
+    (0.006, 0.01, {"inputImage": ["a.png", "b.png"], "samples": 3}, 0.078),
+    # A mask and a markup are not input images.
+    (0.025, 0.01, {"inputImage": ["a.png"], "inputImageMask": ["m.png"], "inputImageMarkup": ["k.png"], "samples": "2"}, 0.07),
+    (0.025, 0.01, {"inputImage": ["a.png"], "inputImageUrl": "https://x.test/1.png,https://x.test/2.png", "samples": "1"}, 0.055),
+    (0.025, 0.01, {"inputImage": ["", " ", "a.png"], "samples": "1"}, 0.035),
+    (0.025, 0.01, {"inputImage": "https://x.test/1.png", "samples": "2"}, 0.07),
+    (0.025, 0.01, {"inputImage": ["a.png", "a.png"], "samples": "1"}, 0.045),
+    (0.03, None, {"inputImage": ["a.png", "b.png"], "samples": "2"}, 0.06),
+    (0.05, 0.01, {"inputImage": ["a.png"], "n": "4"}, 0.24),
+    (0.211, 0.01, {"inputImage": urls(16), "samples": "10"}, 3.71),
+    # The other two fields, and one address with commas of its own.
+    (0.025, 0.01, {"inputImageMultiple": ["a.png", None], "inputImageUrlMultiple": ",".join(urls(2))}, 0.055),
+    (0.025, 0.01, {"inputImageUrl": "https://x.test/w_10,h_10/1.png"}, 0.035),
+])
+def test_each_input_image_adds_to_the_price_of_every_output_file(price, fee, run, charge):
+    row = {"inputs": {}, "price": price, "priceMethod": "per-output-file"}
+    detail = {"parameters": [{"items": [item(key) for key in run]}], "dynamicprice": [row | ({"priceInput": fee} if fee else {})]}
+    assert pricing.expected_price(detail, run) == charge
+
+
 def test_the_first_row_that_fits_is_billed_when_no_row_counts_files():
     def row(price: float, method: str = "per-run", **inputs: str) -> dict:
         return {"inputs": inputs, "price": price, "priceMethod": method}

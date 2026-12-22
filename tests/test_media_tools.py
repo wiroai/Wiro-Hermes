@@ -139,6 +139,31 @@ def test_the_expected_cost_counts_images_and_the_settings_left_out(wiro):
     assert cost() == "$0.04 list price for these settings"  # sent at 1:1, not auto
 
 
+def test_each_input_image_is_in_the_price_before_and_after_the_start(wiro, monkeypatch):
+    monkeypatch.setattr(media_plugin.media, "local_terminal_backend", lambda: False)
+    wiro.models["openai/gpt-image-2"] = model("openai", "gpt-image-2", [
+        item("inputImage", "combinefileinput", maxinputlength=16), item("inputImageMask", "combinefileinput", maxinputlength=1),
+        item("prompt", "textarea", True, "sample"), item("samples", "number", False, "1", minvalue="1", maxvalue="10"),
+    ], dynamicprice=[{"inputs": {}, "price": 0.006, "priceMethod": "per-output-file", "priceInput": 0.01}])
+    info = call("wiro_model_info", {"model": "openai/gpt-image-2"})
+    assert info["price"] == "$0.006 per output file; each input image adds $0.01 to every output file"
+    assert info["price_table"] == [{"settings": {}, "price_usd": 0.006, "unit": "per output file", "per_input_image_usd": 0.01}]
+
+    def cost(tool: str, **args) -> str:
+        return call(tool, {"model": "openai/gpt-image-2", "wait_seconds": 0, **args})["expected_cost"]
+
+    photo = wiro.home / "cache" / "images" / "photo.png"
+    photo.write_bytes(PNG)
+    link, mask = "https://example.com/b.png", "https://example.com/mask.png"
+    assert cost("wiro_generate_image", prompt="a fox") == "$0.006 list price for these settings"
+    assert cost("wiro_edit_image", prompt="a hat", image=str(photo)) == "$0.016 list price for these settings"
+    assert cost("wiro_generate_image", prompt="a fox", reference_images=[str(photo), link], count=3) \
+        == "$0.078 list price for these settings"
+    # The mask is not an input image.
+    assert cost("wiro_run_model", params={"prompt": "a hat", "samples": 3},
+                files={"inputImage": [str(photo), link], "inputImageMask": mask}) == "$0.078 list price for these settings"
+
+
 def test_a_long_task_is_collected_with_wiro_task(wiro):
     wiro.models["bytedance/seedance-v1-pro-fast"] = model("bytedance", "seedance-v1-pro-fast", [
         item("inputImage", "combinefileinput", default="https://cdn.wiro.ai/s.jpg"),
