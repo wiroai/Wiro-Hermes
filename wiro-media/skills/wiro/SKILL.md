@@ -1,7 +1,7 @@
 ---
 name: wiro
 description: "Make and edit images, video, speech, music, transcripts and 3D models with Wiro AI's model catalog."
-version: 2.0.6
+version: 2.0.7
 author: Wiro AI
 license: MIT
 metadata:
@@ -42,7 +42,8 @@ lacks).
    duration, so quote from this table, not from the search row. In a row with
    `per_input_image_usd`, each input image adds that amount to the price of every output file (a
    mask is not counted): 3 output files from 2 input images cost
-   3 x (`price_usd` + 2 x `per_input_image_usd`).
+   3 x (`price_usd` + 2 x `per_input_image_usd`). A discount on the model is already off these
+   amounts; `price_table_discount` names it. Rates written in a `note` are before it.
 3. Run it. Settings a tool argument does not cover go in `params`, keyed by parameter id.
 
 Tell the user the expected cost in one line before a paid run that is large or open-ended

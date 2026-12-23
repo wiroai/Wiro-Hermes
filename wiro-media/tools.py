@@ -20,6 +20,7 @@ from typing import Any
 from . import catalog, media, pricing, workflows
 from . import params as P
 from .client import (
+    CHARGE_TIMEOUT,
     TERMINAL_STATUSES,
     TaskStillRunning,
     WiroClient,
@@ -387,7 +388,7 @@ def _media_tag(files: list[dict]) -> str:
     return "\n".join(media.media_tag(row["path"]) for row in files if row.get("path") and row.get("kind") != "text")
 
 
-def running(task: Mapping[str, Any], model: str, expected: float | None = None) -> dict[str, Any]:
+def running(task: Mapping[str, Any], model: str, expected: str | None = None) -> dict[str, Any]:
     token = str(task.get("socketaccesstoken") or "")
     taskid = str(task.get("id") or "")
     payload: dict[str, Any] = {
@@ -399,11 +400,23 @@ def running(task: Mapping[str, Any], model: str, expected: float | None = None) 
         "last_status": str(task.get("status") or "task_queue"),
     }
     if expected is not None:
-        payload["expected_cost"] = f"{pricing.money(expected)} list price for these settings"
+        payload["expected_cost"] = expected
     payload["next"] = (
         f'The task keeps running on Wiro AI. Call wiro_task with task "{token or taskid}" to wait for it and '
         "get the files. Do not start the same job again: a second run is charged separately.")
     return payload
+
+
+def _with_charge(client: WiroClient, task: dict, model: str) -> dict:
+    """The finished task with its charge. Without a discount the charge is the list price, so nothing waits for it."""
+    if (task.get("status") != "task_postprocess_end" or task.get("chargedcost") not in (None, "")
+            or not task.get("socketaccesstoken")):
+        return task
+    try:
+        discount = pricing.discount_percent(client.model_detail(model, timeout=CHARGE_TIMEOUT))
+    except Exception:  # the task is done, so nothing here may lose or hold its result
+        return task
+    return client.with_charge(task) if discount else task
 
 
 def collect(client: WiroClient, task: Mapping[str, Any], model: str = "", notes: Iterable[str] = (), *,
@@ -411,6 +424,7 @@ def collect(client: WiroClient, task: Mapping[str, Any], model: str = "", notes:
     """The tool result for a task: its files and text when it succeeded, else why it did not."""
     notes = list(notes)
     model = model or "/".join(filter(None, (str(task.get("modelslugowner") or ""), str(task.get("modelslugproject") or ""))))
+    task = _with_charge(client, dict(task), model)
     status = str(task.get("status") or "")
     pexit = "" if task.get("pexit") is None else str(task.get("pexit")).strip()
     base: dict[str, Any] = {"model": model, "task_id": str(task.get("id") or ""),
@@ -467,7 +481,7 @@ def start_and_wait(build: Build, wait: float) -> dict[str, Any]:
 
 def run_build(rt: Runtime, build: Build, wait: float) -> dict[str, Any]:
     params = build.finish()
-    expected = pricing.expected_price(build.detail, params)
+    expected = pricing.expected_cost(build.detail, params)
     taskid, token = build.client.run(build.model, params)
     extra: dict[str, Any] = {"settings": _shown_settings({k: v for k, v in params.items()
                                                            if k not in build.defaults_used})}
@@ -720,6 +734,10 @@ def model_info(rt: Runtime, args: dict) -> dict:
     table = pricing.price_table(detail)
     if table:
         result["price_table"] = table
+        discount = pricing.discount_percent(detail)
+        if discount:
+            result["price_table_discount"] = (f"{discount:g}%: the amounts in price_table are after it, the rates a "
+                                              "note names are before it")
     result["how_to_run"] = (
         "Call wiro_run_model with this model and params (parameter id -> value). Required parameters without a "
         "default must be given; file parameters take URLs or local file paths. The media tools "
