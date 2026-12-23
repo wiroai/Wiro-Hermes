@@ -932,6 +932,7 @@ def run_workflow(rt: Runtime, args: dict) -> dict:
         body = client.wait_workflow(token, wait) if wait > 0 else client.workflow_run(token)
     except WorkflowStillRunning as still:
         body = still.body
+    body = client.with_workflow_charge(token, body)
     result = workflow_result(client, body, token, slug)
     if uploads:
         result["uploaded_inputs"] = uploads
@@ -944,17 +945,15 @@ def workflow_result(client: WiroClient, body: Mapping[str, Any], token: str, slu
     status = str(run.get("status") or "running")
     slug = str(run.get("workflowslug") or slug)
     base: dict[str, Any] = {"workflow": slug, "run_token": str(run.get("workflowtoken") or token), "status": status}
-    charged = pricing.number(run.get("chargedcost"))
-    listed = pricing.number(run.get("totalcost"))
     if status not in ("completed", "failed", "cancelled", "stopped"):
         done = sum(1 for n in nodes if n.get("status") == "completed")
         return {"success": True, **base, "steps_done": done, "steps_total": len(nodes),
                 "next": (f'The run keeps going on Wiro AI. Call wiro_run_workflow with run_token "{base["run_token"]}" '
                          "to wait for it. Do not start the workflow again: a second run is charged separately.")}
-    cost_usd = charged if charged is not None else listed
-    base["cost_usd"] = cost_usd
-    base["cost"] = (f"{pricing.money(charged)} charged" if charged is not None
-                    else f"{pricing.money(listed)} list price" if listed is not None else "not reported")
+    if status != "completed" and pricing.number(run.get("chargedcost")) is None:
+        base["cost_usd"], base["cost"] = None, "not known yet: only the steps that finished are charged"
+    else:
+        base["cost_usd"], base["cost"] = pricing.task_cost(run)
     if status != "completed":
         return {"success": False, **base, "failed_steps": workflows.failed_steps(nodes),
                 "error": f"The workflow run ended as {status}."}

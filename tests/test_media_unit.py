@@ -270,6 +270,7 @@ def test_task_cost_reads_the_charge_first():
     assert pricing.task_cost({"status": "task_postprocess_end", "totalcost": "0.05", "chargedcost": "0.04"})[1] \
         == "$0.04 charged (list price $0.05)"
     assert pricing.task_cost({"status": "task_postprocess_end", "totalcost": "0.05"})[1].startswith("$0.05 list price")
+    assert pricing.task_cost({"status": "task_postprocess_end", "pexit": "1", "totalcost": "0.05"}) == (0.0, "$0 (not charged)")
     assert pricing.task_cost({"status": "task_cancel", "accepttime": "0"}) == (0.0, "$0 (cancelled while queued, not charged)")
     assert pricing.task_cost({"status": "task_cancel", "accepttime": "1731300000"})[0] is None
     assert pricing.money(0.00004) == "$0.00004"

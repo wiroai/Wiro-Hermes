@@ -290,7 +290,8 @@ def expected_cost(model: Mapping[str, Any], params: Mapping[str, Any]) -> str | 
 
 
 def task_cost(task: Mapping[str, Any]) -> tuple[float | None, str]:
-    """(USD amount, text) for a task: the charge once Wiro AI has billed it, else the list price."""
+    """(USD amount, text) for a task: the charge once Wiro AI has billed it, else the list price. A failed task
+    is not charged."""
     listed = number(task.get("totalcost"))
     charged = number(task.get("chargedcost"))
     status = task.get("status")
@@ -307,6 +308,8 @@ def task_cost(task: Mapping[str, Any]) -> tuple[float | None, str]:
         if listed and abs(listed - charged) > 1e-9:
             return charged, f"{money(charged)} charged (list price {money(listed)})"
         return charged, f"{money(charged)} charged"
+    if status == "task_postprocess_end" and str(task.get("pexit") or "0").strip() not in ("", "0"):
+        return 0.0, "$0 (not charged)"
     if listed is not None and listed > 0:
         return listed, f"{money(listed)} list price; the charged amount is recorded in a moment"
     return listed, money(listed) or "not reported"

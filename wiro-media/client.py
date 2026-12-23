@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlparse
 
-VERSION = "2.0.7"
+VERSION = "2.0.8"
 API_URL = "https://api.wiro.ai/v1"
 USER_AGENT = f"wiro-hermes/{VERSION} (+https://github.com/wiroai/Wiro-Hermes)"
 DEPOSIT_URL = "https://wiro.ai/panel/wallet/deposit/credit-card"
@@ -504,8 +504,8 @@ class WiroClient:
             raise WiroError("Wiro AI started the workflow but returned no run token. Check the run on wiro.ai.")
         return str(token)
 
-    def workflow_run(self, token: str) -> dict:
-        return self.post("/Workflow/RunDetail", {"workflowtoken": token})
+    def workflow_run(self, token: str, *, timeout: float = REQUEST_TIMEOUT) -> dict:
+        return self.post("/Workflow/RunDetail", {"workflowtoken": token}, timeout=timeout)
 
     def wait_workflow(self, token: str, timeout: float) -> dict:
         """Poll RunDetail until the run ends: every 2 s, then 5 s after 30 s, then 10 s after 2 minutes."""
@@ -527,6 +527,22 @@ class WiroClient:
                 raise WorkflowStillRunning(body)
             interval = 2 if elapsed < 30 else 5 if elapsed < 120 else 10
             self._sleep(min(interval, max(0.5, timeout - elapsed)))
+
+    def with_workflow_charge(self, token: str, body: dict) -> dict:
+        """The RunDetail of an ended run with what the wallet paid for it, as ``with_charge`` does for a task.
+        Its steps can have discounts of their own, so this waits whenever the charge is not there yet."""
+        run = body.get("workflowrun") or {}
+        if run.get("status") not in WORKFLOW_FINAL or run.get("chargedcost") not in (None, ""):
+            return body
+        for _ in range(CHARGE_READS):
+            self._sleep(1.0)
+            try:
+                current = self.workflow_run(token, timeout=CHARGE_TIMEOUT)
+            except Exception:  # the run is done, so nothing here may lose its result
+                continue
+            if (current.get("workflowrun") or {}).get("chargedcost") not in (None, ""):
+                return current
+        return body
 
     # -- account --------------------------------------------------------------------------
 
