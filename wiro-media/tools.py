@@ -20,6 +20,7 @@ from typing import Any
 from . import catalog, media, pricing, workflows
 from . import params as P
 from .client import (
+    CHARGE_TIMEOUT,
     TERMINAL_STATUSES,
     TaskStillRunning,
     WiroClient,
@@ -412,8 +413,8 @@ def _with_charge(client: WiroClient, task: dict, model: str) -> dict:
             or not task.get("socketaccesstoken")):
         return task
     try:
-        discount = pricing.discount_percent(client.model_detail(model))
-    except (WiroError, ValueError):
+        discount = pricing.discount_percent(client.model_detail(model, timeout=CHARGE_TIMEOUT))
+    except Exception:  # the task is done, so nothing here may lose or hold its result
         return task
     return client.with_charge(task) if discount else task
 

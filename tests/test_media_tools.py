@@ -177,6 +177,10 @@ def test_a_failed_charge_read_keeps_the_finished_task():
     client = client_mod.WiroClient("test-key", "", opener=CutOff(), sleep=lambda _seconds: None)
     assert client.with_charge(done) is done
     assert limits == [3.0] * 5  # a read that hangs must not hold the result
+    # The model's discount, read before that when it is not kept any more.
+    limits.clear()
+    result = tools.collect(client, done, "wiro/offer", keep_files=False)
+    assert result["success"] and result["task_token"] == "tok-1" and limits == [3.0]
 
 
 def test_each_input_image_is_in_the_price_before_and_after_the_start(wiro, monkeypatch):

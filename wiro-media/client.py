@@ -295,7 +295,7 @@ class WiroClient:
             total = len(rows)
         return rows, total
 
-    def model_detail(self, model: str) -> dict:
+    def model_detail(self, model: str, *, timeout: float = REQUEST_TIMEOUT) -> dict:
         owner, project = parse_model(model)
         # The answer holds the discount of the key that asked, so no profile reads another's.
         key = (self.identity, f"{owner}/{project}")
@@ -305,7 +305,7 @@ class WiroClient:
             if cached and now - cached[0] < DETAIL_CACHE_SECONDS:
                 return cached[1]
         try:
-            rows = self.post("/Tool/Detail", {"slugowner": owner, "slugproject": project}).get("tool") or []
+            rows = self.post("/Tool/Detail", {"slugowner": owner, "slugproject": project}, timeout=timeout).get("tool") or []
         except WiroError as exc:
             if any(code in str(exc) for code in MODEL_MISSING_ERRORS):
                 rows = []
