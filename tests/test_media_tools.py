@@ -489,6 +489,43 @@ def test_workflow_run_resolves_and_saves_outputs(wiro, monkeypatch):
         media_plugin.workflows.parse_slug("poster")
 
 
+def test_a_workflow_run_costs_what_was_charged(wiro):
+    def run(status, *charges, **args):
+        wiro.workflow_runs["wf-1"] = [
+            {"workflowrun": {"workflowtoken": "wf-1", "status": status, "totalcost": "0.15", "chargedcost": charge,
+                             "contents": {}}, "workflowrunnodes": []} for charge in charges]
+        before = len(wiro.api_calls("/Workflow/RunDetail"))
+        result = call("wiro_run_workflow", {"run_token": "wf-1", **args})
+        return result["cost_usd"], result["cost"], len(wiro.api_calls("/Workflow/RunDetail")) - before
+
+    # The charge is booked a moment after the run ends.
+    assert run("completed", None, None, "0.06") == (0.06, "$0.06 charged (list price $0.15)", 3)
+    assert run("completed", None, "0.06", wait_seconds=0) == (0.06, "$0.06 charged (list price $0.15)", 2)
+    assert run("completed", "0") == (0.0, "$0 (not charged)", 1)
+    cost_usd, cost, reads = run("completed", None)
+    assert cost_usd == 0.15 and cost.startswith("$0.15 list price") and reads == 6
+    # A run that failed pays for the steps that finished before, never its list price.
+    assert run("failed", None, "0.06")[:2] == (0.06, "$0.06 charged (list price $0.15)")
+    assert run("cancelled", "0") == (0.0, "$0 (not charged)", 1)
+    assert run("failed", None)[:2] == (None, "not known yet: only the steps that finished are charged")
+
+
+def test_a_failed_charge_read_keeps_the_finished_workflow_run():
+    done = {"workflowrun": {"workflowtoken": "wf-1", "status": "completed", "totalcost": "0.15", "chargedcost": None}}
+    limits = []
+
+    class CutOff:
+        def open(self, request, timeout=None):
+            limits.append(timeout)
+            raise http.client.IncompleteRead(b"half")
+
+    client = client_mod.WiroClient("cut-off-key", "", opener=CutOff(), sleep=lambda _seconds: None)
+    assert client.with_workflow_charge("wf-1", done) is done
+    assert limits == [3.0] * 5  # a read that hangs must not hold the result
+    running = {"workflowrun": {"workflowtoken": "wf-1", "status": "running"}}
+    assert client.with_workflow_charge("wf-1", running) is running and len(limits) == 5
+
+
 def test_a_handler_never_raises(wiro, monkeypatch):
     monkeypatch.setattr(tools.Runtime, "client", lambda self: (_ for _ in ()).throw(RuntimeError("boom")))
     result = call("wiro_search_models", {"query": "x"})
