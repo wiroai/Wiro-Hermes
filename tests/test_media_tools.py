@@ -174,7 +174,8 @@ def test_a_failed_charge_read_keeps_the_finished_task():
             limits.append(timeout)
             raise http.client.IncompleteRead(b"half")
 
-    client = client_mod.WiroClient("test-key", "", opener=CutOff(), sleep=lambda _seconds: None)
+    # A key of its own: the kept models of another test's key would answer instead.
+    client = client_mod.WiroClient("cut-off-key", "", opener=CutOff(), sleep=lambda _seconds: None)
     assert client.with_charge(done) is done
     assert limits == [3.0] * 5  # a read that hangs must not hold the result
     # The model's discount, read before that when it is not kept any more.
