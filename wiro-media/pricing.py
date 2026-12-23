@@ -31,6 +31,8 @@ PRICE_METHOD_LABELS = {
     "reported-price": "set when the run ends",
 }
 NO_FIXED_PRICE = "no fixed price: the charge follows the run time and is set when the run ends"
+# The fields whose files are input images. A mask or a markup is not one.
+IMAGE_IDS = ("inputImage", "inputImageUrl", "inputImageMultiple", "inputImageUrlMultiple")
 _QUANTITY = re.compile(r"^QUANTITY:(\d+)$")
 
 
@@ -72,6 +74,11 @@ def _run_time_rate(model: Mapping[str, Any]) -> float:
     return own if own > 0 else (number(model.get("quegroupcps")) or 0.0)
 
 
+def _span(amounts: list[float]) -> str | None:
+    low, high = min(amounts), max(amounts)
+    return money(low) if low == high else f"{money(low)} to {money(high)}"
+
+
 def price_summary(model: Mapping[str, Any]) -> str:
     """The model's price on one line."""
     rows = price_rows(model)
@@ -91,9 +98,10 @@ def price_summary(model: Mapping[str, Any]) -> str:
                 if amount is not None:
                     by_label.setdefault(PRICE_METHOD_LABELS[str(row["priceMethod"])], []).append(amount)
             for label, amounts in by_label.items():
-                low, high = min(amounts), max(amounts)
-                span = money(low) if low == high else f"{money(low)} to {money(high)}"
-                parts.append(f"{span} {label}")
+                parts.append(f"{_span(amounts)} {label}")
+            fees = [number(row.get("priceInput")) or 0 for row in unit_rows if row["priceMethod"] == "per-output-file"]
+            if any(fees):
+                parts.append(f"each input image adds {_span(fees)} to every output file")
         pixel = [row for row in billed if row.get("priceMethod") == "per-output-megapixel"]
         if pixel:
             amounts = [number(row.get("price")) or 0 for row in pixel]
@@ -132,9 +140,10 @@ def price_table(model: Mapping[str, Any], limit: int = 40) -> list[dict]:
             "price_usd": number(row.get("price")),
             "unit": PRICE_METHOD_LABELS.get(method, "no fixed price"),
         }
-        for extra in ("priceExtra", "priceInput"):
+        input_key = "per_input_image_usd" if method == "per-output-file" else "per_input_block_usd"
+        for extra, key in (("priceExtra", "extra_block_usd"), ("priceInput", input_key)):
             if number(row.get(extra)):
-                entry["extra_block_usd" if extra == "priceExtra" else "per_input_block_usd"] = number(row.get(extra))
+                entry[key] = number(row.get(extra))
         if (number(row.get("maxSeconds")) or 0) > 0:
             entry["max_seconds_per_input"] = number(row.get("maxSeconds"))
         if _note(row):
@@ -190,6 +199,19 @@ def billed_row(rows: Iterable[dict], values: Mapping[str, Any]) -> dict | None:
     return billed
 
 
+def _input_images(values: Mapping[str, Any]) -> int:
+    """How many input images a run sends: every entry of a list, and every address in a text."""
+    images = 0
+    for value in (values.get(field) for field in IMAGE_IDS):
+        if isinstance(value, (list, tuple)):
+            images += len([entry for entry in value if str(entry or "").strip()])
+            continue
+        parts = [part.strip().lower() for part in str(value or "").split(",") if part.strip()]
+        # One address can have commas of its own.
+        images += len(parts) if all(part.startswith(("http://", "https://")) for part in parts) else 1
+    return images
+
+
 def expected_price(model: Mapping[str, Any], params: Mapping[str, Any]) -> float | None:
     """The list price of one run with these settings, when the price list fixes it (per run or
     per output file rows); None when it depends on the run (time, tokens, length, size)."""
@@ -203,6 +225,8 @@ def expected_price(model: Mapping[str, Any], params: Mapping[str, Any]) -> float
         return price
     count = P.find(items, *P.COUNT_IDS)
     outputs = number(values.get(str(count["id"]))) if count else None
+    # Each input image adds priceInput to the price of every output file.
+    price += (number(row.get("priceInput")) or 0) * _input_images(values)
     return round(price * max(1, int(outputs or 1)), 6)
 
 
