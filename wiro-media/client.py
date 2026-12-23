@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlparse
 
-VERSION = "2.0.6"
+VERSION = "2.0.7"
 API_URL = "https://api.wiro.ai/v1"
 USER_AGENT = f"wiro-hermes/{VERSION} (+https://github.com/wiroai/Wiro-Hermes)"
 DEPOSIT_URL = "https://wiro.ai/panel/wallet/deposit/credit-card"
@@ -55,6 +55,8 @@ UPLOAD_TIMEOUT = 300.0
 DOWNLOAD_TIMEOUT = 300.0
 UPLOAD_MAX_BYTES = 100 * 1024 * 1024
 DETAIL_CACHE_SECONDS = 600.0
+CHARGE_READS = 5
+CHARGE_TIMEOUT = 3.0
 MAX_POLL_ERRORS = 5
 
 
@@ -191,7 +193,7 @@ class _WiroOnlyRedirects(urllib.request.HTTPRedirectHandler):
 class WiroClient:
     """Calls the Run API with one project's credentials. Thread-safe; holds no per-call state."""
 
-    _detail_cache: dict[str, tuple[float, dict]] = {}
+    _detail_cache: dict[tuple[str, str], tuple[float, dict]] = {}
     _detail_lock = threading.Lock()
 
     def __init__(
@@ -295,7 +297,8 @@ class WiroClient:
 
     def model_detail(self, model: str) -> dict:
         owner, project = parse_model(model)
-        key = f"{owner}/{project}"
+        # The answer holds the discount of the key that asked, so no profile reads another's.
+        key = (self.identity, f"{owner}/{project}")
         now = self._clock()
         with self._detail_lock:
             cached = self._detail_cache.get(key)
@@ -309,7 +312,7 @@ class WiroClient:
             else:
                 raise
         if not rows or not isinstance(rows[0], dict):
-            raise WiroError(f"Wiro AI has no model {key}. Find model IDs with wiro_search_models.")
+            raise WiroError(f"Wiro AI has no model {owner}/{project}. Find model IDs with wiro_search_models.")
         with self._detail_lock:
             self._detail_cache[key] = (now, rows[0])
         return rows[0]
@@ -335,10 +338,10 @@ class WiroClient:
             )
         return taskid, token
 
-    def task(self, token: str = "", taskid: str = "") -> dict:
+    def task(self, token: str = "", taskid: str = "", *, timeout: float = REQUEST_TIMEOUT) -> dict:
         body = {"tasktoken": token} if token else {"taskid": str(taskid)}
         try:
-            rows = self.post("/Task/Detail", body).get("tasklist") or []
+            rows = self.post("/Task/Detail", body, timeout=timeout).get("tasklist") or []
         except WiroAuthError:
             raise
         except WiroError as exc:
@@ -370,6 +373,19 @@ class WiroClient:
             if elapsed >= timeout:
                 raise TaskStillRunning(current)
             self._sleep(min(_poll_interval(elapsed), max(0.5, timeout - elapsed)))
+
+    def with_charge(self, task: dict) -> dict:
+        """A finished task with what the wallet paid for it (``chargedcost``), which Wiro AI books a moment
+        after the task ends. The task comes back as it is when the charge takes longer than a few seconds."""
+        for _ in range(CHARGE_READS):
+            self._sleep(1.0)
+            try:
+                current = self.task(token=str(task.get("socketaccesstoken") or ""), timeout=CHARGE_TIMEOUT)
+            except Exception:  # the task is done, so nothing here may lose its result
+                continue
+            if current.get("chargedcost") not in (None, ""):
+                return current
+        return task
 
     def stop(self, task: Mapping[str, Any]) -> dict:
         """Cancel a queued task, or kill one that already has a worker."""

@@ -165,6 +165,74 @@ def test_price_summary_forms():
     assert pricing.price_summary(rows({"price": 1, "priceMethod": "weird"})).startswith("no fixed price")
 
 
+def test_price_summary_takes_the_discount_off():
+    def summary(discount, *entries, **fields):
+        return pricing.price_summary({**(rows(*entries) if entries else {}), "discount": discount, **fields})
+
+    runs = [{"price": 0.15, "priceMethod": "per-run"}, {"price": 0.5, "priceMethod": "per-run"}]
+    fee = {"price": 0.006, "priceMethod": "per-output-file", "priceInput": 0.01}
+    seconds = [{"price": 0.0004, "priceMethod": f"per-input-{kind}-second"} for kind in ("video", "audio")]
+    reported = {"price": 0, "priceMethod": "reported-price", "note": "Input $1 per 1M tokens."}
+    assert summary(60, *runs) == "$0.06 to $0.2 per run (after a 60% discount)"
+    assert summary("50", fee) == \
+        "$0.003 per output file; each input image adds $0.005 to every output file (after a 50% discount)"
+    assert summary(50, *seconds) == \
+        "$0.0002 per second of input video; $0.0002 per second of input audio (after a 50% discount)"
+    # The rates in a note are list rates.
+    assert summary(50, reported) == "set when the run ends: Input $1 per 1M tokens. (before a 50% discount)"
+    assert summary(50, runs[0], reported) == \
+        "$0.075 per run (after a 50% discount); set when the run ends: Input $1 per 1M tokens. (before a 50% discount)"
+    assert summary(12.5, approximatelycost="0.016") == \
+        "about $0.014 per run (billed for run time) (after a 12.5% discount)"
+    assert summary(50, quegroupcps="0.0006") == "$0.0003 per second of run time (after a 50% discount)"
+    assert summary(25, {"price": 0.000006, "priceMethod": "per-input-character"}) == \
+        "$0.0000045 per prompt character (after a 25% discount)"
+    for entries, fields in (([reported], {}), (runs, {}), ([], {"approximatelycost": "0.0023"})):
+        assert summary(100, *entries, **fields) == "free, with a 100% discount"
+    for none in (None, 0, "", 150):
+        assert summary(none, *runs) == "$0.15 to $0.5 per run"
+
+
+def test_price_table_and_expected_cost_are_after_the_discount():
+    detail = {**rows({"price": 0.15, "priceMethod": "per-run", "inputs": {"duration": "5"}},
+                     {"price": 0.006, "priceMethod": "per-output-file", "priceInput": 0.01}), "discount": 60}
+    assert pricing.price_table(detail) == [
+        {"settings": {"duration": "5"}, "price_usd": 0.06, "unit": "per run"},
+        {"settings": {}, "price_usd": 0.0024, "unit": "per output file", "per_input_image_usd": 0.004},
+    ]
+    assert pricing.expected_cost(detail, {"duration": "5"}) == "$0.06 for these settings, after a 60% discount"
+    assert pricing.expected_price(detail, {"inputImage": ["a", "b"]}) == 0.0104
+    reported = rows({"price": 0, "priceMethod": "reported-price"})
+    assert pricing.expected_cost({**reported, "discount": 100}, {}) == "$0 for these settings, after a 100% discount"
+    assert pricing.expected_cost({**reported, "discount": 50}, {}) is None
+
+
+def test_expected_price_counts_the_files_a_run_makes():
+    def price(items, run):
+        detail = rows({"price": 0.059, "priceMethod": "per-output-file"})
+        return pricing.expected_price({**detail, "parameters": [{"items": items}]}, run)
+
+    image, prompt = item("inputImage", "combinefileinput", True), item("prompt", "textarea")
+    sizes = item("targetSizes", "multi-input", True, "1024x1024;1920x1080;1080x1920")
+    three = {"inputImage": ["a", "b", "c"]}
+    # One file for each size: the model's own three, or the ones the run sends.
+    assert price([image, sizes, prompt], {"inputImage": ["a"]}) == 0.177
+    assert price([image, sizes, prompt], {"targetSizes": "1200x628, 1080x1080,"}) == 0.118
+    assert price([image, sizes, prompt], {"targetSizes": ["1200x628"]}) == 0.059
+    # One file for each input file on a model without a prompt, and one from all of them with a prompt.
+    assert price([image], three) == 0.177
+    assert price([image], {"inputImage": "https://x.test/1.png,https://x.test/2.png"}) == 0.118
+    assert price([image], {}) == 0.059
+    assert price([image, prompt], three) == 0.059
+    # Kandinsky ImageSR 2.0 takes 8 images at 8K, and Wan 2.7 Image makes at most 4 separate images.
+    ten = {"inputImage": [f"{index}.png" for index in range(10)]}
+    assert price([image], {**ten, "maxSize": "8K"}) == 0.472
+    assert price([image], {**ten, "maxSize": "4K"}) == 0.59
+    samples = item("samples", "number")
+    assert price([image, prompt, samples], {"samples": 6, "enableSequential": "false"}) == 0.236
+    assert price([image, prompt, samples], {"samples": 6, "enableSequential": "true"}) == 0.354
+
+
 def test_expected_price_matches_the_row_for_the_settings():
     detail = rows({"price": 0.05, "priceMethod": "per-run", "inputs": {"duration": "5", "resolution": "480p"}},
                   {"price": 0.11, "priceMethod": "per-run", "inputs": {"duration": "5", "resolution": "720p"}},

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import re
 from pathlib import Path
@@ -137,6 +138,45 @@ def test_the_expected_cost_counts_images_and_the_settings_left_out(wiro):
     assert cost(reference_images=image, count=2) == "$0.1 list price for these settings"
     assert cost(reference_images=image, aspect_ratio="16:9") == "$0.13 list price for these settings"
     assert cost() == "$0.04 list price for these settings"  # sent at 1:1, not auto
+
+
+def test_a_discount_is_in_the_price_before_and_after_the_run(wiro):
+    offer = model("wiro", "offer", [item("prompt", "textarea", True, "sample")], discount=60,
+                  dynamicprice=[{"inputs": {}, "price": 0.15, "priceMethod": "per-run"}])
+    wiro.models["wiro/offer"] = offer
+    info = call("wiro_model_info", {"model": "wiro/offer"})
+    assert info["price"] == "$0.06 per run (after a 60% discount)"
+    assert info["price_table"][0]["price_usd"] == 0.06 and info["price_table_discount"].startswith("60%")
+
+    def run(*charges, **args):
+        wiro.next_task = ["tok-1"]
+        wiro.tasks["tok-1"] = [task_row("tok-1", "task_postprocess_end", pexit="0", totalcost="0.15", chargedcost=charge)
+                               for charge in charges]
+        return call("wiro_generate_image", {"model": "wiro/offer", "prompt": "a fox", "wait_seconds": 20, **args})
+
+    assert run(None, wait_seconds=0)["expected_cost"] == "$0.06 for these settings, after a 60% discount"
+    # The charge is booked a moment after the task ends.
+    assert run(None, None, "0.06")["cost"] == "$0.06 charged (list price $0.15)"
+    assert run(None)["cost"].startswith("$0.15 list price")
+    # Another profile's key has no discount on it, and reads its own answer.
+    wiro.models["wiro/offer"] = {**offer, "discount": None}
+    other = client_mod.WiroClient("other-key", "", opener=wiro, sleep=lambda _seconds: None)
+    assert other.model_detail("wiro/offer")["discount"] is None
+    assert call("wiro_model_info", {"model": "wiro/offer"})["price"] == "$0.06 per run (after a 60% discount)"
+
+
+def test_a_failed_charge_read_keeps_the_finished_task():
+    done = task_row("tok-1", "task_postprocess_end", pexit="0", totalcost="0.15", chargedcost=None)
+    limits = []
+
+    class CutOff:
+        def open(self, request, timeout=None):
+            limits.append(timeout)
+            raise http.client.IncompleteRead(b"half")
+
+    client = client_mod.WiroClient("test-key", "", opener=CutOff(), sleep=lambda _seconds: None)
+    assert client.with_charge(done) is done
+    assert limits == [3.0] * 5  # a read that hangs must not hold the result
 
 
 def test_each_input_image_is_in_the_price_before_and_after_the_start(wiro, monkeypatch):

@@ -145,8 +145,8 @@ are transcribed by a Wiro AI model.
 Runs are paid as you go from your Wiro AI wallet, at each model's own price: per run, per output file,
 per second or per character, as the model's page shows. With some models, each input image adds to
 the price of every output file. `wiro_search_models` and `wiro_model_info` show prices before a run,
-every result reports what the run cost, and `wiro_task` with `action: "list"` shows recent tasks
-with their cost. Failed tasks are not charged. Searching, reading models and workflows, and
+with a discount on the model taken off, every result reports what the run cost, and `wiro_task` with
+`action: "list"` shows recent tasks with their cost. Failed tasks are not charged. Searching, reading models and workflows, and
 checking tasks are free. Prices are on [wiro.ai/models](https://wiro.ai/models).
 
 The [Spend Limits](https://wiro.ai/panel/controls/spend-limits) and
